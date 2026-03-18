@@ -1,0 +1,3705 @@
+/*
+  Set the UM980 RTK station mode
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to set the station mode to Survey, UAV, or Automotive.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 10");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  //The user can set a station mode of Survey, UAV, and Automotive. These change the nature of the RTK
+  //fix algorithm. "Survey mode is suitable for high-precision application scenarios which require higher
+  //positioning accuracy but with lower dynamic features, such as surveying and mapping, precision agriculture, etc."
+  myGNSS.setModeRoverSurvey();
+  //myGNSS.setModeRoverUAV();
+  //myGNSS.setModeRoverAutomotive();
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  Serial.println("Configuration complete");
+}
+
+void loop()
+{
+  if (SerialGNSS.available())
+    Serial.write(SerialGNSS.read());
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+/*
+  Enable NMEA out COM1 (USB-C) for viewing in u-center (u-blox's software) or UPrecise (Unicore's software)
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This sketch turns on all the major NMEA sentences at 2Hz and prints the
+  messages over the USB C port (COM1 on the UM980). This is useful for viewing the GNSS
+  data in a program like u-center.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect a USB C cable to the UM980 breakout board
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Open a terminal on the CH340 COM port at 115200bps
+  NMEA will be displayed at 2Hz
+
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 11");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  bool response = true;
+
+  //Turn off all NMEA, RTCM, and any other messages that may be reporting periodic
+  response &= myGNSS.disableOutput();
+
+  float outputRate = 0.5; //0.5 = 2 reports per second.
+
+  char comPort[] = "COM1";
+  response &= myGNSS.setNMEAPortMessage("GPGGA", comPort, outputRate);
+  response &= myGNSS.setNMEAPortMessage("GPGSA", comPort, outputRate);
+  response &= myGNSS.setNMEAPortMessage("GPGST", comPort, outputRate);
+  response &= myGNSS.setNMEAPortMessage("GPGSV", comPort, outputRate);
+  response &= myGNSS.setNMEAPortMessage("GPRMC", comPort, outputRate);
+  response &= myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  //If any one command fails, it will force response to false
+  if(response == false)
+  {
+    Serial.println("UM980 failed to configure. Freezing...");
+    while(true);
+  }
+
+  Serial.println("NMEA now reporting on USB-C serial port");
+}
+
+void loop()
+{
+  while(SerialGNSS.available())
+    Serial.write(SerialGNSS.read());
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Reset the UM980 to factory defaults
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to set the UM980 back to defaults.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+unsigned long lastCheck = 0;
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 12");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  while (Serial.available()) Serial.read(); //Clear RX buffer
+  Serial.println("Press any key to factory reset the UM980");
+  while (Serial.available() == 0) delay(1); //Wait for user to press a button
+
+  // Clear saved configurations, satellite ephemerides, position information, and reset baud rate to 115200bps.
+  if (myGNSS.factoryReset() == true)
+    Serial.println("UM980 now reset to factory defaults");
+  else
+    Serial.println("Error resetting UM980 to factory defaults");
+
+  Serial.println("Waiting for UM980 to reboot");
+
+  while (1)
+  {
+    delay(1000); //Wait for device to reboot
+    if (myGNSS.isConnected() == true) break;
+    else Serial.println("Device still rebooting");
+  }
+
+  Serial.println("UM980 has completed reset");
+
+  // Resetting the receiver will clear the satellite ephemerides, position information, satellite
+  // almanacs, ionosphere parameters and UTC parameters saved in the receiver.
+  //myGNSS.reset();
+
+  //Turn off all NMEA, RTCM, and any other message that may be reporting periodically
+  //myGNSS.disableOutput();
+
+  // Saves the current configuration into non-volatile memory (NVM)
+  //myGNSS.saveConfiguration();
+}
+
+void loop()
+{
+  myGNSS.update(); //Regularly call to parse any new data
+
+  if (millis() - lastCheck > 1000)
+  {
+    lastCheck = millis();
+
+    //The get methods are updated whenever new data is parsed with the update() call.
+    //By default, this data is updated once per second.
+
+    Serial.print("Lat/Long/Alt: ");
+    Serial.print(myGNSS.getLatitude(), 11);
+    Serial.print("/");
+    Serial.print(myGNSS.getLongitude(), 11);
+    Serial.print("/");
+    Serial.print(myGNSS.getAltitude(), 4);
+    Serial.println();
+
+    Serial.print("Horizontal Speed: ");
+    Serial.print(myGNSS.getHorizontalSpeed());
+    Serial.print("m/s Vertical Speed: ");
+    Serial.print(myGNSS.getVerticalSpeed());
+    Serial.print("m/s Direction from North: ");
+    Serial.print(myGNSS.getTrackGround());
+    Serial.print("(degrees)");
+    Serial.println();
+
+    Serial.print("Date (yyyy/mm/dd): ");
+    Serial.print(myGNSS.getYear());
+    Serial.print("/");
+    if (myGNSS.getMonth() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getMonth());
+    Serial.print("/");
+    if (myGNSS.getDay() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getDay());
+
+    Serial.print(" Time (hh:mm:dd): ");
+    if (myGNSS.getHour() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getHour());
+    Serial.print(":");
+    if (myGNSS.getMinute() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getMinute());
+    Serial.print(":");
+    if (myGNSS.getSecond() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getSecond());
+    Serial.println();
+
+    Serial.print("Satellites in view: ");
+    Serial.print(myGNSS.getSIV());
+    Serial.println();
+
+    Serial.println();
+  }
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+/*
+  Sending direct commands to the UM980 GNSS receiver
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  While the SparkFun UM980 Arduino library covers most of the features in the UM980, there
+  may be a special command that is needed but not supported. This sketch shows how to send commands direct.
+
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 13");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates.");
+    while (1);
+  }
+  Serial.println("UM980 detected!");
+
+  //Turn off all NMEA, RTCM, and any other message that may be reporting periodically
+  myGNSS.disableOutput();
+
+  //sendCommand() sends the string directly and checks for the OK response
+  //Returns true if the OK was detected
+  if(myGNSS.sendCommand("UNMASK GPS") == true) Serial.println("GPS enabled");
+  else Serial.println("GPS unmask error");
+
+  myGNSS.sendCommand("MASK 10 GPS"); //Set the elevation mask angle as 10 degrees for GPS
+}
+
+void loop()
+{
+
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Configuring the pulse-per-second signal
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  The example shows how to configure the PPS signal's width, frequency, and polarity.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 14");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  //Enable PPS signal with a width of 100ms, and a period of 1 second
+  //Valid periodMilliseconds values: 50, 100, 200, ..., 20000. So there is a max freq of 20Hz.
+  myGNSS.enablePPS(100000, 1000); //widthMicroseconds, periodMilliseconds
+
+  //You can also set the polarity, RF delay, and user delay.
+  //myGNSS.enablePPS(100000, 1000, false, 0, 0); //widthMicroseconds, periodMilliseconds, positivePolarity, rfDelayNanoSeconds, userDelayNanoseconds
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  Serial.println("The PPS LED should now be blinking 100ms on, 900ms off");
+}
+
+void loop()
+{
+
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Get the current configuration, version, mode, and mask from UM980
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to query a device for its version and unique ID.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("UM980 comm over ESP UART1");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  //Turn off all NMEA, RTCM, and any other message that may be reporting periodically
+  myGNSS.disableOutput();
+
+  Serial.print("Model Type: ");
+  Serial.print(myGNSS.getModelType());
+  Serial.println();
+
+  Serial.print("Unique Module ID: ");
+  Serial.print(myGNSS.getID());
+  Serial.println();
+
+  Serial.print("Firmware Version: ");
+  Serial.print(myGNSS.getVersion());
+  Serial.println();
+
+  Serial.print("Firmware Compile Time: ");
+  Serial.print(myGNSS.getCompileTime());
+  Serial.println();
+
+  Serial.print("Full Version Report: ");
+  Serial.print(myGNSS.getVersionFull());
+  Serial.println();
+}
+
+void loop()
+{
+  if (Serial.available()) ESP.restart();
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Detect which RTCM messages are supported - currently 55!
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  The documentation for the UM980 does not explicitly state which RTCM messages are supported
+  but by sending the enable command to the module we can insinuate which are supported.
+  This sketch sends the 'RTCMxxxx' command and looks for an OK.
+  The messages that successfully receive an OK will be reported at the completion of the sketch.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+
+  68 RTCM messages supported: 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1009, 1010, 1011, 1012, 1013, 1019, 1020,
+  1033, 1042, 1044, 1045, 1046, 1071, 1072, 1073, 1074, 1075, 1076, 1077, 1081, 1082, 1083, 1084, 1085, 1086, 1087,
+  1091, 1092, 1093, 1094, 1095, 1096, 1097, 1101, 1102, 1103, 1104, 1105, 1106, 1107, 1111, 1112, 1113, 1114, 1115,
+  1116, 1117, 1121, 1122, 1123, 1124, 1125, 1126, 1127, 1131, 1132, 1133, 1134, 1135, 1136, 1137,
+
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 16");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  // myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  //Turn off all NMEA, RTCM, and any other message that may be reporting periodically
+  myGNSS.disableOutput();
+
+  uint16_t supportedMessages[200] = {0};
+  int supportedCount = 0;
+
+  int delayBetweenCommands = 10;
+  char comPort[] = "COM3"; //Enable on a different port than the one we are using
+
+  Serial.println("Scanning 1000 to 1300");
+  for (int x = 1000 ; x <= 1300 ; x++)
+  {
+    char myTest[100] = {0};
+    sprintf(myTest, "RTCM%04d", x);
+    if(myGNSS.setNMEAPortMessage(myTest, comPort, 1) == true)
+      supportedMessages[supportedCount++] = x;
+    delay(delayBetweenCommands);
+  }
+
+  if(supportedCount > 0)
+  {
+    Serial.println();
+    Serial.print(supportedCount);
+    Serial.print(" RTCM messages supported: ");
+    for(int x = 0 ; x < supportedCount ; x++)
+    {
+      Serial.print(supportedMessages[x]);
+      Serial.print(", ");
+    }
+    Serial.println();
+  }
+}
+
+void loop()
+{
+  if(Serial.available()) ESP.restart();
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  This example configures the UM980 inside the Torch.
+
+  NMEA, some RTCM, and BESTNAV (binary) are enabled and output at 1Hz.
+*/
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+#include <SparkFun_Extensible_Message_Parser.h>    //http://librarymanager/All#SparkFun_Extensible_Message_Parser
+
+//----------------------------------------
+// Constants
+//----------------------------------------
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#define COMPILE_CAPTURE_RAW_DATA_STREAM     0
+#define COMPILE_PARSER_STATE_DISPLAY        0
+#define CAPTURE_BYTE_COUNT                  8192 // 0 means infinite
+
+#define NMEA_PARSER_INDEX           0
+#define UNICORE_HASH_PARSER_INDEX   1
+#define RTCM_PARSER_INDEX           2
+#define UNICORE_BINARY_PARSER_INDEX 3
+
+// Build the table listing all of the parsers
+const SEMP_PARSER_DESCRIPTION * parserTable[] =
+{
+    &sempNmeaParserDescription,
+    &sempUnicoreHashParserDescription,
+    &sempRtcmParserDescription,
+    &sempUnicoreBinaryParserDescription,
+};
+const int parserCount = sizeof(parserTable) / sizeof(parserTable[0]);
+
+#define CONVERT_TO_C_BYTES_PER_LINE     8 // Must be a power of 2
+#define CONVERT_TO_C_BYTES_PER_MASK     (CONVERT_TO_C_BYTES_PER_LINE - 1)
+
+//----------------------------------------
+// Locals
+//----------------------------------------
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+unsigned long lastCheck = 0;
+
+uint32_t dataOffset;                   // Offset in rawDataStream array
+int32_t offset;                        // invalidCharacterBuffer offset
+uint8_t invalidCharacterBuffer[20000]; // Data that was not parsed
+SEMP_PARSE_STATE *parse;               // State of the parsers
+uint8_t * buffer;
+
+//----------------------------------------
+// UM980 Initialization Example
+//----------------------------------------
+
+void setup()
+{
+    size_t bufferLength;
+
+    Serial.begin(115200);
+    delay(250);
+    Serial.println();
+    Serial.println("SparkFun UM980 Example 17");
+
+    //We must start the serial port before using it in the library
+    SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+    // Enable output from the Unicore GNSS library
+//    myGNSS.enableDebugging(); // Print all debug to Serial
+
+    // Enable various debug options in the Unicore GNSS library
+//    myGNSS.enablePrintParserTransitions();
+//    myGNSS.enablePrintBadChecksums();
+//    myGNSS.enablePrintRxMessages();
+//    myGNSS.enableRxMessageDump();
+
+    // Initialize the Unicore GNSS
+    if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+    {
+        Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+        while (true);
+    }
+    Serial.println("UM980 detected!");
+
+    // Enable low level debugging for the parser in the Unicore GNSS library
+//    myGNSS.enableParserDebug();
+//    myGNSS.enableParserErrors();
+//    myGNSS.printParserConfiguration();
+
+    // Clear saved configurations, satellite ephemerides, position information, and reset baud rate to 115200bps.
+    resetUM980();
+
+    bool response = true;
+
+    float outputRate = 1; //0.5 = 2 reports per second.
+
+    char comPort[] = "COM3"; //UM980 UART3 is connected to ESP32 UART1 on the Torch
+
+    //Enable some RTCM, NMEA, and a UM980 binary command called BESTNAVB
+    response &= myGNSS.setRTCMPortMessage("RTCM1005", comPort, outputRate);
+    response &= myGNSS.setRTCMPortMessage("RTCM1074", comPort, outputRate);
+
+    response &= myGNSS.setNMEAPortMessage("GPGGA", comPort, outputRate);
+    response &= myGNSS.setNMEAPortMessage("GPGSA", comPort, outputRate);
+    response &= myGNSS.setNMEAPortMessage("GPGST", comPort, outputRate);
+    response &= myGNSS.setNMEAPortMessage("GPGSV", comPort, outputRate);
+    response &= myGNSS.setNMEAPortMessage("GPRMC", comPort, outputRate);
+    response &= myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+    //If any one command fails, it will force response to false
+    if (response == false)
+    {
+        Serial.println("UM980 failed to configure. Freezing...");
+        while (true);
+    }
+
+    // Display the firmware version
+    Serial.printf("%s", myGNSS.getVersionFull());
+
+    //sendCommand() sends the string directly and checks for the OK response
+    //Returns true if the OK was detected
+    //"BESTNAVB 1" starts the output of BESTNAV binary message at 1Hz on the COM port
+    //we are connected to (in this case COM3)
+    if (myGNSS.sendCommand("BESTNAVB 1") == true)
+        Serial.println("BESTNAVB enabled");
+    else
+        Serial.println("BESTNAVB error");
+
+    // Initialize the parser
+    bufferLength = sempGetBufferLength(parserTable, parserCount, 0);
+    buffer = (uint8_t *)malloc(bufferLength);
+    parse = sempBeginParser("Example 17 Parser", parserTable, parserCount,
+                            buffer, bufferLength, processMessage, output);
+    if (!parse)
+        reportFatalError("Failed to initialize the parser");
+
+    if (COMPILE_CAPTURE_RAW_DATA_STREAM)
+    {
+        // Disable parser output
+        sempErrorOutputDisable(parse);
+        Serial.println("const uint8_t rawDataStream[] =");
+        Serial.println("{");
+    }
+    else
+        // Enable debugging for the parser
+        sempDebugOutputEnable(parse, output);
+
+    Serial.println("Mixture of NMEA, RTCM, and UM980 binary now reporting. Have fun!");
+    Serial.println("----------------------------------------------------------------");
+}
+
+void loop()
+{
+    const char * startState;
+    const char * endState;
+
+    // Read the raw data one byte at a time and update the parser state
+    // based on the incoming byte
+    while (SerialGNSS.available())
+    {
+        // Read the byte from the UM980
+        uint8_t incoming = SerialGNSS.read();
+
+        // Remember this data byte
+        // Ignore CR and LF following NMEA checksum
+        if ((parse->type != 0) || ((incoming != '\r') && (incoming != '\n')))
+            invalidCharacterBuffer[offset++] = incoming;
+
+        // Parse this byte
+        startState = sempGetStateName(parse);
+        sempParseNextByte(parse, incoming);
+        endState = sempGetStateName(parse);
+
+        // Build a rawDataStream array
+        if (COMPILE_CAPTURE_RAW_DATA_STREAM)
+        {
+            if ((!CAPTURE_BYTE_COUNT)
+                || (dataOffset < CAPTURE_BYTE_COUNT))
+                // Add the incoming data byte to the rawDataStream
+                convertToC(incoming);
+            else if (dataOffset == CAPTURE_BYTE_COUNT)
+            {
+                // Finish the rawDataStream array
+                convertToCComment(true);
+                dataOffset += 1;
+            }
+        }
+
+        // Display the state changes
+        else if (COMPILE_PARSER_STATE_DISPLAY)
+            Serial.printf("Ex17: 0x%02x (%c), state: (%p) %s --> %s (%p)\r\n",
+                          incoming,
+                          ((incoming >= ' ') && (incoming < 0x7f)) ? incoming : '.',
+                          startState, startState, endState, endState);
+    }
+}
+
+void resetUM980()
+{
+    if (myGNSS.factoryReset() == true)
+        Serial.println("UM980 now reset to factory defaults");
+    else
+        Serial.println("Error resetting UM980 to factory defaults");
+
+    Serial.println("Waiting for UM980 to reboot");
+
+    while (1)
+    {
+        delay(1000); //Wait for device to reboot
+        if (myGNSS.isConnected() == true)
+            break;
+        Serial.println("Device still rebooting");
+    }
+
+    Serial.println("UM980 has completed reset");
+}
+
+//----------------------------------------
+// Support Routines
+//----------------------------------------
+
+// Display the contents of a buffer
+void dumpBuffer(const uint8_t *buffer, uint16_t length)
+{
+    int bytes;
+    const uint8_t *end;
+    int index;
+    char line[128];
+    uint16_t offset;
+
+    end = &buffer[length];
+    offset = 0;
+    while (buffer < end)
+    {
+        // Determine the number of bytes to display on the line
+        bytes = end - buffer;
+        if (bytes > (16 - (offset & 0xf)))
+            bytes = 16 - (offset & 0xf);
+
+        // Display the offset
+        sprintf(line, "0x%08lx: ", offset);
+
+        // Skip leading bytes
+        for (index = 0; index < (offset & 0xf); index++)
+            sprintf(&line[strlen(line)], "   ");
+
+        // Display the data bytes
+        for (index = 0; index < bytes; index++)
+            sprintf(&line[strlen(line)], "%02x ", buffer[index]);
+
+        // Separate the data bytes from the ASCII
+        for (; index < (16 - (offset & 0xf)); index++)
+            sprintf(&line[strlen(line)], "   ");
+        sprintf(&line[strlen(line)], " ");
+
+        // Skip leading bytes
+        for (index = 0; index < (offset & 0xf); index++)
+            sprintf(&line[strlen(line)], " ");
+
+        // Display the ASCII values
+        for (index = 0; index < bytes; index++)
+            sprintf(&line[strlen(line)], "%c", ((buffer[index] < ' ') || (buffer[index] >= 0x7f)) ? '.' : buffer[index]);
+        Serial.println(line);
+
+        // Set the next line of data
+        buffer += bytes;
+        offset += bytes;
+    }
+}
+
+// Print the error message every 15 seconds
+void reportFatalError(const char *errorMsg)
+{
+    while (1)
+    {
+        Serial.print("HALTED: ");
+        Serial.print(errorMsg);
+        Serial.println();
+        sleep(15);
+    }
+}
+
+//----------------------------------------
+// Parser Support Routines
+//----------------------------------------
+
+// Call back from within parser, for end of message
+// Process a complete message incoming from parser
+void processMessage(SEMP_PARSE_STATE *parse, uint16_t type)
+{
+    char *typeName;
+
+    // Dump the received messages
+    if (!COMPILE_CAPTURE_RAW_DATA_STREAM)
+    {
+        // Display any invalid data
+        if (offset > parse->length)
+        {
+            Serial.println();
+            Serial.println("Unknown data");
+            dumpBuffer(invalidCharacterBuffer, offset - parse->length);
+        }
+        offset = 0;
+
+        // Display the raw message
+        // The type value is the index into the raw data array
+        Serial.println();
+        Serial.printf("Valid %s message: 0x%04x (%d) bytes\r\n",
+                parse->parsers[type]->parserName, parse->length, parse->length);
+        dumpBuffer(parse->buffer, parse->length);
+    }
+}
+
+//----------------------------------------
+// Raw Data Stream Support Routines
+//----------------------------------------
+
+// Add a comment to the end of the line with the data offset
+void convertToCComment(bool lastLine)
+{
+    static uint32_t lastOffset;
+
+    uint32_t bytesOnLine;
+    bool done;
+    uint32_t nextOffset;
+    uint32_t startOffset;
+
+    // Determine the various offsets
+
+    done = lastLine;
+    nextOffset = dataOffset;
+    bytesOnLine = nextOffset - lastOffset;
+    lastOffset = dataOffset;
+    if (bytesOnLine)
+        done = false;
+    if (!done)
+    {
+        // Determine the offset for the unfinished line
+        startOffset = nextOffset - bytesOnLine;
+
+        // Add spaces to align the comments
+        while (bytesOnLine++ < CONVERT_TO_C_BYTES_PER_LINE)
+            Serial.print("      ");
+
+        // Add the end of line comment
+        Serial.printf("  // 0x%08x (%d)\r\n", startOffset, startOffset);
+    }
+
+    // Finish the data structure
+    if (lastLine)
+    {
+        Serial.print("}; ");
+
+        // Add spaces to align the comments
+        for (bytesOnLine = 0; bytesOnLine < CONVERT_TO_C_BYTES_PER_LINE; bytesOnLine++)
+            Serial.print("      ");
+
+        // Add the end of line comment
+        Serial.printf("  // 0x%08x (%d)\r\n", nextOffset, nextOffset);
+    }
+}
+
+// Add a data byte to the rawDataStream array, print the value in hex
+// Add an end of line comment with the offset from the beginning of the
+// buffer
+void convertToC(uint8_t data)
+{
+    // Indent the line
+    if (!(dataOffset & CONVERT_TO_C_BYTES_PER_MASK))
+        Serial.print("   ");
+
+    // Add the data byte
+    Serial.printf(" 0x%02x,", data);
+    dataOffset += 1;
+
+    // Add the comment at the end of the line
+    if (!(dataOffset & CONVERT_TO_C_BYTES_PER_MASK))
+        convertToCComment(false);
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Checking if a config item is set
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: May 9th, 2024
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to query a UM980 GNSS module to see if a particular string
+  shows up in the response to CONFIG.
+
+  Below is an example response from the CONFIG command:
+
+  $command,config,response: OK*54
+  $CONFIG,ANTENNA,CONFIG ANTENNA POWERON*7A
+  $CONFIG,NMEAVERSION,CONFIG NMEAVERSION V410*47
+  $CONFIG,RTK,CONFIG RTK TIMEOUT 120*6C
+  $CONFIG,RTK,CONFIG RTK RELIABILITY 3 1*76
+  $CONFIG,PPP,CONFIG PPP TIMEOUT 120*6C
+  $CONFIG,DGPS,CONFIG DGPS TIMEOUT 300*6C
+  $CONFIG,RTCMB1CB2A,CONFIG RTCMB1CB2A ENABLE*25
+  $CONFIG,ANTENNADELTAHEN,CONFIG ANTENNADELTAHEN 0.0000 0.0000 0.0000*3A
+  $CONFIG,PPS,CONFIG PPS ENABLE GPS POSITIVE 500000 1000 0 0*6E
+  $CONFIG,SIGNALGROUP,CONFIG SIGNALGROUP 2*16
+  $CONFIG,ANTIJAM,CONFIG ANTIJAM AUTO*2B
+  $CONFIG,AGNSS,CONFIG AGNSS DISABLE*70
+  $CONFIG,BASEOBSFILTER,CONFIG BASEOBSFILTER DISABLE*70
+  $CONFIG,COM1,CONFIG COM1 115200*23
+  $CONFIG,COM2,CONFIG COM2 115200*23
+  $CONFIG,COM3,CONFIG COM3 115200*23
+
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 (green wire) of the UM980 to pin 4 on the ESP32
+  Connect TX2 (orange wire) of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+unsigned long lastCheck = 0;
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 18");
+
+  //The CONFIG response can be ~500 bytes overrunning the ESP32 RX buffer of 256 bytes
+  //Increase the size of the RX buffer
+  SerialGNSS.setRxBufferSize(1024);
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  //The library can't identify specific settings but we can see if a specific setting
+  //is present in the response to the CONFIG command
+  //See example response above
+
+  if (myGNSS.isConfigurationPresent("COM3 115200") == true)
+    Serial.println("COM3 set to 115200");
+  else
+    Serial.println("COM3 NOT set to 115200");
+
+  if (myGNSS.isConfigurationPresent("CONFIG PPP ENABLE E6-HAS") == true)
+    Serial.println("E6 Enabled");
+  else
+    Serial.println("E6 not enabled");
+
+  if (myGNSS.isConfigurationPresent("CONFIG SIGNALGROUP 2") == true)
+    Serial.println("Signal group 2 enabled");
+  else
+    Serial.println("Signal group 2 not enabled");
+}
+
+void loop()
+{
+
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Enable Galileo High Accuracy Service: https://gssc.esa.int/navipedia/index.php/Galileo_High_Accuracy_Service_(HAS)
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: May 9th, 2024
+  License: MIT. Please see LICENSE.md for more information.
+
+  The UM980 is capable of receiving the new Galileo E6 signal and obtain a sub 0.2m precision
+  location fix. This example shows how to enable E6 and HAS
+
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 (green wire) of the UM980 to pin 4 on the ESP32
+  Connect TX2 (orange wire) of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+unsigned long lastCheck = 0;
+
+unsigned long startTime = 0;
+unsigned long convergingStartTime = 0;
+unsigned long timeToConvergence = 0;
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 19");
+
+  //The CONFIG response can be ~500 bytes over runing the ESP32 RX buffer of 256 bytes
+  //Increase the size of the RX buffer
+  SerialGNSS.setRxBufferSize(1024);
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  //E6 reception requires version 11833 or greater
+  int um980Version = String(myGNSS.getVersion()).toInt(); //Convert the string response to a value
+
+  Serial.print("UM980 firmware version: v");
+  Serial.println(um980Version);
+
+  if (um980Version < 11833)
+  {
+    Serial.println("E6 requires 11833 or newer. Please update the firmware on your UM980. Freezing...");
+    while (true);
+  }
+  else
+    Serial.println("Firmware is E6-PPP compatible.");
+
+  if (myGNSS.isConfigurationPresent("CONFIG SIGNALGROUP 2") == false)
+  {
+    if (myGNSS.sendCommand("CONFIG SIGNALGROUP 2") == false)
+      Serial.println("Signal group 2 command failed");
+    else
+    {
+      Serial.println("Enabling signal group 2 causes the UM980 to reboot. This can take a few seconds.");
+
+      while (1)
+      {
+        delay(1000); //Wait for device to reboot
+        if (myGNSS.isConnected() == true) break;
+        else Serial.println("Device still rebooting");
+      }
+
+      Serial.println("UM980 has completed reboot.");
+    }
+  }
+  else
+    Serial.println("Signal group 2 already enabled");
+
+  if (myGNSS.isConfigurationPresent("CONFIG PPP ENABLE E6-HAS") == false)
+  {
+    if (myGNSS.sendCommand("CONFIG PPP ENABLE E6-HAS") == true)
+      Serial.println("E6 service enabled");
+    else
+      Serial.println("E6 config error");
+  }
+  else
+    Serial.println("E6 service already enabled");
+
+  startTime = millis();
+
+  Serial.println("E6 PPP should now be enabled. Sit back and watch the LLA deviations decrease below 0.2m!");
+  Serial.println("r) Reset ESP");
+  Serial.println("R) Factory reset UM980");
+}
+
+void loop()
+{
+  if (Serial.available())
+  {
+    byte incoming = Serial.read();
+    if (incoming == 'r')
+      ESP.restart();
+    else if (incoming == 'R')
+      um980Reset();
+  }
+
+
+  myGNSS.update(); //Regularly call to parse any new data
+
+  if (millis() - lastCheck > 1000)
+  {
+    lastCheck = millis();
+    printUpdate();
+  }
+}
+
+void printUpdate()
+{
+  Serial.print("Lat/Long/Alt: ");
+  Serial.print(myGNSS.getLatitude(), 11); //Accurate 11 decimal places
+  Serial.print("/");
+  Serial.print(myGNSS.getLongitude(), 11);
+  Serial.print("/");
+  Serial.print(myGNSS.getAltitude(), 4); //Accurate to 4 decimal places
+  Serial.println();
+
+  Serial.print("Deviation of Lat/Long/Alt (m): ");
+  Serial.print(myGNSS.getLatitudeDeviation(), 4);
+  Serial.print("/");
+  Serial.print(myGNSS.getLongitudeDeviation(), 4);
+  Serial.print("/");
+  Serial.println(myGNSS.getAltitudeDeviation(), 4);
+
+  Serial.print("Satellites in view: ");
+  Serial.print(myGNSS.getSIV());
+  Serial.println();
+
+  int positionType = myGNSS.getPositionType();
+  Serial.print("Position Type: ");
+  Serial.print(positionType);
+  Serial.print(" - ");
+  if (positionType == 0) Serial.print("No solution");
+  else if (positionType == 8) Serial.print("Velocity computed using instantaneous Doppler");
+  else if (positionType == 16) Serial.print("Single point positioning");
+  else if (positionType == 17) Serial.print("Pseudorange differential solution");
+  else if (positionType == 18) Serial.print("SBAS positioning");
+  else if (positionType == 32) Serial.print("L1 float solution");
+  else if (positionType == 33) Serial.print("Ionosphere-free float solution");
+  else if (positionType == 34) Serial.print("Narrow-lane float solution");
+  else if (positionType == 48) Serial.print("L1 fixed solution");
+  else if (positionType == 49) Serial.print("Wide-lane fixed solution");
+  else if (positionType == 50) Serial.print("Narrow-lane fixed solution");
+  else if (positionType == 68)
+  {
+    Serial.print("PPP solution converging");
+
+    if (convergingStartTime == 0) convergingStartTime = millis();
+    if (convergingStartTime > 0)
+    {
+      Serial.print(" - Seconds in converging phase: ");
+      Serial.print((millis() - (convergingStartTime - startTime)) / 1000.0, 0);
+      Serial.print("s");
+    }
+  }
+  else if (positionType == 69)
+  {
+    Serial.print("Precise Point Positioning");
+
+    if (timeToConvergence == 0) timeToConvergence = millis();
+    if (timeToConvergence > 0)
+    {
+      Serial.print(" - Seconds in converging phase: ");
+      Serial.print((millis() - (convergingStartTime - startTime)) / 1000.0, 0);
+      Serial.print("s");
+
+      Serial.print(" - Total time to convergence: ");
+      Serial.print((timeToConvergence - startTime) / 1000.0, 0);
+      Serial.print("s");
+    }
+  }
+  else Serial.print("Unknown");
+  Serial.println();
+
+  Serial.println();
+}
+
+void um980Reset()
+{
+  while (Serial.available()) Serial.read(); //Clear RX buffer
+  Serial.println("Press any key to factory reset the UM980");
+  while (Serial.available() == 0) delay(1); //Wait for user to press a button
+
+  // Clear saved configurations, satellite ephemerides, position information, and reset baud rate to 115200bps.
+  if (myGNSS.factoryReset() == true)
+    Serial.println("UM980 now reset to factory defaults");
+  else
+    Serial.println("Error resetting UM980 to factory defaults");
+
+  Serial.println("Waiting for UM980 to reboot");
+
+  while (1)
+  {
+    delay(1000); //Wait for device to reboot
+    if (myGNSS.isConnected() == true) break;
+    else Serial.println("Device still rebooting");
+  }
+
+  Serial.println("UM980 has completed reset");
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Reading Position and Time via Serial
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to query a UM980 GNSS module for its position and time data.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Note: Lat/Lon are doubles and the UM980 outputs 11 digits after the decimal.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 (green wire) of the UM980 to pin 4 on the ESP32
+  Connect TX2 (orange wire) of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+unsigned long lastCheck = 0;
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 1");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+}
+
+void loop()
+{
+  myGNSS.update(); //Regularly call to parse any new data
+
+  if (millis() - lastCheck > 1000)
+  {
+    lastCheck = millis();
+
+    //The get methods are updated whenever new data is parsed with the update() call.
+    //By default, this data is updated once per second.
+
+    Serial.print("Lat/Long/Alt: ");
+    Serial.print(myGNSS.getLatitude(), 11); //Accurate 11 decimal places
+    Serial.print("/");
+    Serial.print(myGNSS.getLongitude(), 11);
+    Serial.print("/");
+    Serial.print(myGNSS.getAltitude(), 4); //Accurate to 4 decimal places
+    Serial.println();
+
+    Serial.print("Horizontal Speed: ");
+    Serial.print(myGNSS.getHorizontalSpeed());
+    Serial.print("m/s Vertical Speed: ");
+    Serial.print(myGNSS.getVerticalSpeed());
+    Serial.print("m/s Direction from North: ");
+    Serial.print(myGNSS.getTrackGround());
+    Serial.print("(degrees)");
+    Serial.println();
+
+    Serial.print("Date (yyyy/mm/dd): ");
+    Serial.print(myGNSS.getYear());
+    Serial.print("/");
+    if (myGNSS.getMonth() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getMonth());
+    Serial.print("/");
+    if (myGNSS.getDay() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getDay());
+
+    Serial.print(" Time (hh:mm:dd): ");
+    if (myGNSS.getHour() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getHour());
+    Serial.print(":");
+    if (myGNSS.getMinute() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getMinute());
+    Serial.print(":");
+    if (myGNSS.getSecond() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getSecond());
+    Serial.print(".");
+    if (myGNSS.getMillisecond() < 100)
+      Serial.print("0");
+    if (myGNSS.getMillisecond() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getMillisecond());
+    Serial.println();
+
+    Serial.print("Satellites in view: ");
+    Serial.print(myGNSS.getSIV());
+    Serial.println();
+
+    Serial.println();
+  }
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Connect to NTRIP Caster to obtain corrections
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: January 31, 2025
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to connect to an NTRIP Caster and push RTCM to the UM980 to
+  obtain an RTK Fix.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+#include <WiFi.h>
+#include "secrets.h"
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+UM980 myGNSS;
+
+#define pin_UART_TX     4
+#define pin_UART_RX     13
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+//The ESP32 core has a built in base64 library but not every platform does
+//We'll use an external lib if necessary.
+#if defined(ARDUINO_ARCH_ESP32)
+#include "base64.h" //Built-in ESP32 library
+#else
+#include <Base64.h> //nfriendly library from https://github.com/adamvr/arduino-base64, will work with any platform
+#endif
+
+//Global variables
+//=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+long lastReceivedRTCM_ms = 0;       //5 RTCM messages take approximately ~300ms to arrive at 115200bps
+int maxTimeBeforeHangup_ms = 10000; //If we fail to get a complete RTCM frame after 10s, then disconnect from caster
+
+bool transmitLocation = true;        //By default we will transmit the units location via GGA sentence.
+int timeBetweenGGAUpdate_ms = 10000; //GGA is required for Rev2 NTRIP casters. Don't transmit but once every 10 seconds
+long lastTransmittedGGA_ms = 0;
+
+//Used for GGA sentence parsing from incoming NMEA
+bool ggaSentenceStarted = false;
+bool ggaSentenceComplete = false;
+bool ggaTransmitComplete = false; //Goes true once we transmit GGA to the caster
+
+char ggaSentence[128] = {0};
+byte ggaSentenceSpot = 0;
+int ggaSentenceEndSpot = 0;
+//=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART_RX, pin_UART_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates.");
+    while (1);
+  }
+  Serial.println("UM980 detected!");
+
+  myGNSS.disableOutput(); // Disables all messages on this port
+
+  myGNSS.setModeRoverSurvey();
+
+  //Enable the basic 5 NMEA sentences including GGA for the NTRIP Caster at 1Hz
+  myGNSS.setNMEAMessage("GPGGA", 1);
+  myGNSS.setNMEAMessage("GPGSA", 1);
+  myGNSS.setNMEAMessage("GPGST", 1);
+  myGNSS.setNMEAMessage("GPGSV", 1);
+  myGNSS.setNMEAMessage("GPRMC", 1);
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  Serial.println("GNSS Configuration complete");
+
+  Serial.print("Connecting to local WiFi");
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED)
+  {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println();
+
+  Serial.print("WiFi connected with IP: ");
+  Serial.println(WiFi.localIP());
+
+  //Clear any serial characters from the buffer
+  while (Serial.available())
+    Serial.read();
+}
+
+void loop()
+{
+  if (Serial.available())
+  {
+    beginClient();
+    while (Serial.available())
+      Serial.read(); //Empty buffer of any newline chars
+  }
+
+  Serial.println("Press any key to start NTRIP Client.");
+
+  delay(1000);
+}
+
+//Connect to the NTRIP Caster, receive RTCM, and push it to the GNSS module
+void beginClient()
+{
+  WiFiClient ntripClient;
+  long rtcmCount = 0;
+
+  Serial.println("Subscribing to Caster. Press key to stop");
+  delay(10); //Wait for any serial to arrive
+  while (Serial.available())
+    Serial.read(); //Flush
+
+  // Break if we receive a character from the user
+  while (Serial.available() == 0)
+  {
+    //Connect if we are not already. Limit to 5s between attempts.
+    if (ntripClient.connected() == false)
+    {
+      Serial.print("Opening socket to ");
+      Serial.println(casterHost);
+
+      if (ntripClient.connect(casterHost, casterPort) == false) //Attempt connection
+      {
+        Serial.println("Connection to caster failed");
+        return;
+      }
+      else
+      {
+        Serial.print("Connected to ");
+        Serial.print(casterHost);
+        Serial.print(": ");
+        Serial.println(casterPort);
+
+        Serial.print("Requesting NTRIP Data from mount point ");
+        Serial.println(mountPoint);
+
+        const int SERVER_BUFFER_SIZE = 512;
+        char serverRequest[SERVER_BUFFER_SIZE + 1];
+
+        snprintf(serverRequest,
+                 SERVER_BUFFER_SIZE,
+                 "GET /%s HTTP/1.0\r\nUser-Agent: NTRIP SparkFun UM980 Client v1.0\r\n",
+                 mountPoint);
+
+        char credentials[512];
+        if (strlen(casterUser) == 0)
+        {
+          strncpy(credentials, "Accept: */*\r\nConnection: close\r\n", sizeof(credentials));
+        }
+        else
+        {
+          //Pass base64 encoded user:pw
+          char userCredentials[sizeof(casterUser) + sizeof(casterUserPW) + 1]; //The ':' takes up a spot
+          snprintf(userCredentials, sizeof(userCredentials), "%s:%s", casterUser, casterUserPW);
+
+          Serial.print("Sending credentials: ");
+          Serial.println(userCredentials);
+
+#if defined(ARDUINO_ARCH_ESP32)
+          //Encode with ESP32 built-in library
+          base64 b;
+          String strEncodedCredentials = b.encode(userCredentials);
+          char encodedCredentials[strEncodedCredentials.length() + 1];
+          strEncodedCredentials.toCharArray(encodedCredentials, sizeof(encodedCredentials)); //Convert String to char array
+#else
+          //Encode with nfriendly library
+          int encodedLen = base64_enc_len(strlen(userCredentials));
+          char encodedCredentials[encodedLen];                                         //Create array large enough to house encoded data
+          base64_encode(encodedCredentials, userCredentials, strlen(userCredentials)); //Note: Input array is consumed
+#endif
+
+          snprintf(credentials, sizeof(credentials), "Authorization: Basic %s\r\n", encodedCredentials);
+        }
+        strncat(serverRequest, credentials, SERVER_BUFFER_SIZE);
+        strncat(serverRequest, "\r\n", SERVER_BUFFER_SIZE);
+
+        Serial.print("serverRequest size: ");
+        Serial.print(strlen(serverRequest));
+        Serial.print(" of ");
+        Serial.print(sizeof(serverRequest));
+        Serial.println(" bytes available");
+
+        Serial.println("Sending server request:");
+        Serial.println(serverRequest);
+        ntripClient.write(serverRequest, strlen(serverRequest));
+
+        //Wait for response
+        unsigned long timeout = millis();
+        while (ntripClient.available() == 0)
+        {
+          if (millis() - timeout > 5000)
+          {
+            Serial.println("Caster timed out!");
+            ntripClient.stop();
+            return;
+          }
+          delay(10);
+        }
+
+        //Check reply
+        bool connectionSuccess = false;
+        char response[512];
+        int responseSpot = 0;
+        while (ntripClient.available())
+        {
+          if (responseSpot == sizeof(response) - 1)
+            break;
+
+          response[responseSpot++] = ntripClient.read();
+          if (strstr(response, "200") != nullptr) //Look for '200 OK'
+            connectionSuccess = true;
+          if (strstr(response, "401") != nullptr) //Look for '401 Unauthorized'
+          {
+            Serial.println("Hey - your credentials look bad! Check you caster username and password.");
+            connectionSuccess = false;
+          }
+        }
+        response[responseSpot] = '\0';
+
+        Serial.print("Caster responded with: ");
+        Serial.println(response);
+
+        if (connectionSuccess == false)
+        {
+          Serial.print("Failed to connect to ");
+          Serial.println(casterHost);
+          return;
+        }
+        else
+        {
+          Serial.print("Connected to ");
+          Serial.println(casterHost);
+          lastReceivedRTCM_ms = millis(); //Reset timeout
+          ggaTransmitComplete = true;     //Reset to start polling for new GGA data
+        }
+      } //End attempt to connect
+    }   //End connected == false
+
+    if (ntripClient.connected() == true)
+    {
+      uint8_t rtcmData[512 * 4]; //Most incoming data is around 500 bytes but may be larger
+      rtcmCount = 0;
+
+      //Print any available RTCM data
+      while (ntripClient.available())
+      {
+        //Serial.write(ntripClient.read()); //Pipe to serial port is fine but beware, it's a lot of binary data
+        rtcmData[rtcmCount++] = ntripClient.read();
+        if (rtcmCount == sizeof(rtcmData))
+          break;
+      }
+
+      if (rtcmCount > 0)
+      {
+        lastReceivedRTCM_ms = millis();
+
+        //Write incoming RTCM directly to UM980
+        SerialGNSS.write(rtcmData, rtcmCount);
+        Serial.print("RTCM pushed to GNSS: ");
+        Serial.println(rtcmCount);
+      }
+    }
+
+    //Write incoming NMEA back out to serial port and check for incoming GGA sentence
+    while (SerialGNSS.available())
+    {
+      byte incoming = SerialGNSS.read();
+      processNMEA(incoming);
+      Serial.write(incoming);
+    }
+
+    //Provide the caster with our current position as needed
+    if (ntripClient.connected() == true
+        && transmitLocation == true
+        && (millis() - lastTransmittedGGA_ms) > timeBetweenGGAUpdate_ms
+        && ggaSentenceComplete == true
+        && ggaTransmitComplete == false)
+    {
+      Serial.print("Pushing GGA to server: ");
+      Serial.println(ggaSentence);
+
+      lastTransmittedGGA_ms = millis();
+
+      //Push our current GGA sentence to caster
+      ntripClient.print(ggaSentence);
+      ntripClient.print("\r\n");
+
+      ggaTransmitComplete = true;
+    }
+
+    //Close socket if we don't have new data for 10s
+    if (millis() - lastReceivedRTCM_ms > maxTimeBeforeHangup_ms)
+    {
+      Serial.println("RTCM timeout. Disconnecting...");
+      if (ntripClient.connected() == true)
+        ntripClient.stop();
+      return;
+    }
+
+    delay(10);
+  }
+
+  Serial.println("User pressed a key");
+  Serial.println("Disconnecting...");
+  ntripClient.stop();
+}
+
+//As each NMEA character comes in you can specify what to do with it
+//We will look for and copy the GGA sentence
+void processNMEA(char incoming)
+{
+  //Take the incoming char from the GNSS and check to see if we should record it or not
+  if (incoming == '$' && ggaTransmitComplete == true)
+  {
+    ggaSentenceStarted = true;
+    ggaSentenceSpot = 0;
+    ggaSentenceEndSpot = sizeof(ggaSentence);
+    ggaSentenceComplete = false;
+  }
+
+  if (ggaSentenceStarted == true)
+  {
+    ggaSentence[ggaSentenceSpot++] = incoming;
+
+    //Make sure we don't go out of bounds
+    if (ggaSentenceSpot == sizeof(ggaSentence))
+    {
+      //Start over
+      ggaSentenceStarted = false;
+    }
+    //Verify this is the GGA setence
+    else if (ggaSentenceSpot == 5 && incoming != 'G')
+    {
+      //Ignore this sentence, start over
+      ggaSentenceStarted = false;
+    }
+    else if (incoming == '*')
+    {
+      //We're near the end. Keep listening for two more bytes to complete the CRC
+      ggaSentenceEndSpot = ggaSentenceSpot + 2;
+    }
+    else if (ggaSentenceSpot == ggaSentenceEndSpot)
+    {
+      ggaSentence[ggaSentenceSpot] = '\0'; //Terminate this string
+      ggaSentenceComplete = true;
+      ggaTransmitComplete = false; //We are ready for transmission
+
+      //Serial.print("GGA Parsed - ");
+      //Serial.println(ggaSentence);
+
+      //Start over
+      ggaSentenceStarted = false;
+    }
+  }
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Connect to NTRIP Caster and send RTCM as an NTRIP Server
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: January 31, 2025
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to gather RTCM data from the GNSS receiver and push it to a casting service over WiFi.
+  It's confusing, but the Arduino is acting as a 'server' to a 'caster'. In this case we will
+  use RTK2Go.com as our caster because it is free. A rover (car, surveyor stick, etc) can
+  then connect to RTK2Go as a 'client' and get the RTCM data it needs to achieve an RTK Fix.
+
+  You will need to register your mountpoint here: http://www.rtk2go.com/new-reservation/
+  (They'll probably block the credentials we include in this example)
+
+  To see if your mountpoint is active go here: http://rtk2go.com:2101/
+
+  This is a proof of concept. Serving RTCM to a caster over WiFi is useful when you need to
+  set up a high-precision base station.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+#include <WiFi.h>
+#include "secrets.h"
+WiFiClient ntripCaster;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+UM980 myGNSS;
+
+#define pin_UART_TX     4
+#define pin_UART_RX     13
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+//Global Variables
+//=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+long lastSentRTCM_ms = 0;           //Time of last data pushed to socket
+int maxTimeBeforeHangup_ms = 10000; //If we fail to get a complete RTCM frame after 10s, then disconnect from caster
+
+uint32_t serverBytesSent = 0; //Just a running total
+long lastReport_ms = 0;       //Time of last report of bytes sent
+//=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART_RX, pin_UART_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates.");
+    while (1);
+  }
+  Serial.println("UM980 detected!");
+
+  myGNSS.disableOutput(); // Disables all messages on this port
+
+  //We are not going to enable any NMEA so that the only thing pushed to the caster is RTCM
+
+  //When the coordinates of the base station are known, users can set the position
+  //using Geodetic or ECEF coordinates.
+  //myGNSS.setModeBaseGeodetic(40.09029479, -105.18505761, 1560.089); //SparkFun HQ
+  myGNSS.setModeBaseECEF(-1280206.568, -4716804.403, 4086665.484); //SparkFun HQ
+
+  //Set the output rate of RTCM correction messages.
+  //Unicore supports a *large* number of RTCM messages. We recommend the following for most applications:
+  //RTCM1006, 1074, 1084, 1094, 1124, 1033
+  myGNSS.setRTCMMessage("RTCM1006", 10);
+  myGNSS.setRTCMMessage("RTCM1074", 1);
+  myGNSS.setRTCMMessage("RTCM1084", 1);
+  myGNSS.setRTCMMessage("RTCM1094", 1);
+  myGNSS.setRTCMMessage("RTCM1124", 1);
+  myGNSS.setRTCMMessage("RTCM1033", 10);
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  Serial.println("GNSS Configuration complete");
+
+  Serial.print("Connecting to local WiFi");
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED)
+  {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println();
+
+  Serial.print("WiFi connected with IP: ");
+  Serial.println(WiFi.localIP());
+
+  //Clear any serial characters from the buffer
+  while (Serial.available())
+    Serial.read();
+}
+
+void loop()
+{
+  if (Serial.available())
+  {
+    beginServer();
+    while (Serial.available())
+      Serial.read(); //Empty buffer of any newline chars
+  }
+
+  Serial.println("Press any key to start NTRIP Server.");
+
+  delay(1000);
+}
+
+//Connect to the NTRIP Caster and push RTCM to it
+void beginServer()
+{
+  Serial.println("Begin transmitting to caster. Press any key to stop");
+  delay(10); //Wait for any serial to arrive
+  while (Serial.available())
+    Serial.read(); //Flush
+
+  while (Serial.available() == 0)
+  {
+    //Connect if we are not already
+    if (ntripCaster.connected() == false)
+    {
+      Serial.printf("Opening socket to %s\n", casterHost);
+
+      if (ntripCaster.connect(casterHost, casterPort) == true) //Attempt connection
+      {
+        Serial.printf("Connected to %s:%d\n", casterHost, casterPort);
+
+        const int SERVER_BUFFER_SIZE = 512;
+        char serverRequest[SERVER_BUFFER_SIZE];
+
+        snprintf(serverRequest,
+                 SERVER_BUFFER_SIZE,
+                 "SOURCE %s /%s\r\nSource-Agent: NTRIP SparkFun UM980 Server v1.0\r\n\r\n",
+                 mountPointPW, mountPoint);
+
+        Serial.println(F("Sending server request:"));
+        Serial.println(serverRequest);
+        ntripCaster.write(serverRequest, strlen(serverRequest));
+
+        //Wait for response
+        unsigned long timeout = millis();
+        while (ntripCaster.available() == 0)
+        {
+          if (millis() - timeout > 5000)
+          {
+            Serial.println("Caster timed out!");
+            ntripCaster.stop();
+            return;
+          }
+          delay(10);
+        }
+
+        //Check reply
+        bool connectionSuccess = false;
+        char response[512];
+        int responseSpot = 0;
+        while (ntripCaster.available())
+        {
+          response[responseSpot++] = ntripCaster.read();
+          if (strstr(response, "200") != nullptr) //Look for 'ICY 200 OK'
+            connectionSuccess = true;
+          if (responseSpot == 512 - 1)
+            break;
+        }
+        response[responseSpot] = '\0';
+
+        if (connectionSuccess == false)
+        {
+          Serial.printf("Failed to connect to Caster: %s", response);
+          return;
+        }
+      } //End attempt to connect
+      else
+      {
+        Serial.println("Connection to host failed");
+        return;
+      }
+    } //End connected == false
+
+    if (ntripCaster.connected() == true)
+    {
+      delay(10);
+      while (Serial.available())
+        Serial.read(); //Flush any endlines or carriage returns
+
+      lastReport_ms = millis();
+      lastSentRTCM_ms = millis();
+
+      //This is the main sending loop. We scan for new data but processRTCM() is where the data actually gets sent out.
+      while (1)
+      {
+        if (Serial.available())
+          break;
+
+        //Write incoming RTCM to the NTRIP Caster
+        while (SerialGNSS.available())
+        {
+          ntripCaster.write(SerialGNSS.read()); //Send this byte to socket
+          serverBytesSent++;
+          lastSentRTCM_ms = millis();
+        }
+
+        //Close socket if we don't have new data for 10s
+        //RTK2Go will ban your IP address if you abuse it. See http://www.rtk2go.com/how-to-get-your-ip-banned/
+        //So let's not leave the socket open/hanging without data
+        if (millis() - lastSentRTCM_ms > maxTimeBeforeHangup_ms)
+        {
+          Serial.println("RTCM timeout. Disconnecting...");
+          ntripCaster.stop();
+          return;
+        }
+
+        delay(10);
+
+        //Report some statistics every 250
+        if (millis() - lastReport_ms > 250)
+        {
+          lastReport_ms += 250;
+          Serial.printf("Total sent: %d\n", serverBytesSent);
+        }
+      }
+    }
+
+    delay(10);
+  }
+
+  Serial.println("User pressed a key");
+  Serial.println("Disconnecting...");
+  ntripCaster.stop();
+
+  delay(10);
+  while (Serial.available())
+    Serial.read(); //Flush any endlines or carriage returns
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Echo all characters to the serial terminal.
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This sketch simply echoes chars coming from the UM980 and sends chars
+  to the UM980. This allows a user to directly enter command strings into the UM980
+  while still connected to the Arduino. Good for viewing raw output from a given command.
+
+  For example, type CONFIG to see the module's current configuration response.
+
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 2");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  bool response = true;
+
+  //Turn off all NMEA, RTCM, and any other message that may be reporting periodically
+  response &= myGNSS.disableOutput();
+
+  Serial.println("All characters now being echoed to UM980");
+  Serial.println("Send CONFIG to see the current configuration");
+  Serial.println("Be sure both NL & CR is turned on!");
+}
+
+void loop()
+{
+  while(SerialGNSS.available())
+    Serial.write(SerialGNSS.read());
+
+  while(Serial.available())
+    SerialGNSS.write(Serial.read());
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Reading UM980 Statistics including ECEF
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to query a UM980 GNSS module for signal quality and fix type.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+unsigned long lastCheck = 0;
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 3");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+}
+
+void loop()
+{
+  myGNSS.update(); //Regularly call to parse any new data
+
+  if (millis() - lastCheck > 1000)
+  {
+    lastCheck = millis();
+
+    //This is the polling method and requires a slight delay (around 135ms)
+    //while the device responds to the request
+
+    Serial.print("Lat/Long/Alt: ");
+    Serial.print(myGNSS.getLatitude(), 11);
+    Serial.print("/");
+    Serial.print(myGNSS.getLongitude(), 11);
+    Serial.print("/");
+    Serial.println(myGNSS.getAltitude(), 4);
+
+    Serial.print("Deviation of Lat/Long/Alt (m): ");
+    Serial.print(myGNSS.getLatitudeDeviation(), 4);
+    Serial.print("/");
+    Serial.print(myGNSS.getLongitudeDeviation(), 4);
+    Serial.print("/");
+    Serial.println(myGNSS.getAltitudeDeviation(), 4);
+
+    Serial.print("ECEF X/Y/Z (m): ");
+    Serial.print(myGNSS.getEcefX(), 4);
+    Serial.print("/");
+    Serial.print(myGNSS.getEcefY(), 4);
+    Serial.print("/");
+    Serial.println(myGNSS.getEcefZ(), 4);
+
+    Serial.print("Deviation of ECEF X/Y/Z (m): ");
+    Serial.print(myGNSS.getEcefXDeviation(), 4);
+    Serial.print("/");
+    Serial.print(myGNSS.getEcefYDeviation(), 4);
+    Serial.print("/");
+    Serial.println(myGNSS.getEcefZDeviation(), 4);
+
+    Serial.print("Date (yyyy/mm/dd): ");
+    Serial.print(myGNSS.getYear());
+    Serial.print("/");
+    if (myGNSS.getMonth() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getMonth());
+    Serial.print("/");
+    if (myGNSS.getDay() < 10)
+      Serial.print("0");
+    Serial.print(myGNSS.getDay());
+
+    int timeStatus = myGNSS.getTimeStatus();
+    Serial.print(" Time status: ");
+    Serial.print(timeStatus);
+    Serial.print(" - ");
+    if (timeStatus == 0) Serial.print("Valid");
+    else if (timeStatus == 3) Serial.print("Invalid!");
+    else Serial.print("Unknown");
+    Serial.println();
+
+    Serial.print("Satellites tracked: ");
+    Serial.println(myGNSS.getSatellitesTracked());
+    Serial.print("Satellites used: ");
+    Serial.println(myGNSS.getSatellitesUsed());
+
+    int positionType = myGNSS.getPositionType();
+    Serial.print("Position Type: ");
+    Serial.print(positionType);
+    Serial.print(" - ");
+    if (positionType == 0) Serial.print("No solution");
+    else if (positionType == 8) Serial.print("Velocity computed using instantaneous Doppler");
+    else if (positionType == 16) Serial.print("Single point positioning");
+    else if (positionType == 17) Serial.print("Pseudorange differential solution");
+    else if (positionType == 18) Serial.print("SBAS positioning");
+    else if (positionType == 32) Serial.print("L1 float solution");
+    else if (positionType == 33) Serial.print("Ionosphere-free float solution");
+    else if (positionType == 34) Serial.print("Narrow-lane float solution");
+    else if (positionType == 48) Serial.print("L1 fixed solution");
+    else if (positionType == 49) Serial.print("Wide-lane fixed solution");
+    else if (positionType == 50) Serial.print("Narrow-lane fixed solution");
+    else if (positionType == 68) Serial.print("PPP solution converging");
+    else if (positionType == 69) Serial.print("Precise Point Positioning");
+    else Serial.print("Unknown");
+    Serial.println();
+
+    int solutionStatus = myGNSS.getSolutionStatus();
+    Serial.print("Solution Status: ");
+    Serial.print(solutionStatus);
+    Serial.print(" - ");
+    if (solutionStatus == 0) Serial.print("Solution computed");
+    else if (solutionStatus == 1) Serial.print("Insufficient observation");
+    else if (solutionStatus == 2) Serial.print("No convergence, invalid solution");
+    else if (solutionStatus == 4) Serial.print("Covariance matrix trace exceeds maximum");
+    else Serial.print("Unknown");
+    Serial.println();
+
+    int rtkSolution = myGNSS.getRTKSolution();
+    Serial.print("RTK Solution: ");
+    Serial.print(rtkSolution);
+    Serial.print(" - ");
+    if (rtkSolution == 0) Serial.print("Unchecked");
+    else if (rtkSolution == 1) Serial.print("Checked");
+    else Serial.print("Unknown");
+    Serial.println();
+
+    int pseudorangeCorrection = myGNSS.getPseudorangeCorrection();
+    Serial.print("Pseudorange Correction: ");
+    Serial.print(pseudorangeCorrection);
+    Serial.print(" - ");
+    if (pseudorangeCorrection == 0) Serial.print("Unknown");
+    else if (pseudorangeCorrection == 0x001) Serial.print("Klobuchar broadcast ephemeris correction");
+    else if (pseudorangeCorrection == 0x010) Serial.print("SBAS ionospheric grid correction");
+    else if (pseudorangeCorrection == 0x011) Serial.print("Multi-frequency correction");
+    else if (pseudorangeCorrection == 0x100) Serial.print("Pseudorange differential correction");
+    else Serial.print("Unknown");
+    Serial.println();
+
+    Serial.println();
+  }
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Enable NMEA messages on different ports on the UM980.
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to enable various NMEA sentences, at different rates, on different ports.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  This example pipes all NMEA sentences to the UART1 (the USB C port) and UART2 (connected to the microcontroller).
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 4");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  myGNSS.disableOutput(); // Disables all messages on this port
+
+  //Set the output rate of NMEA messages. Users can set both the message type and update rate.
+  //1, 0.5, 0.2, 0.1, 0.05 corresponds to 1Hz, 2Hz, 5Hz, 10Hz, 20Hz respectively.
+  //1, 2, 5 corresponds to 1Hz, 0.5Hz, 0.2Hz respectively.
+  //Configure the port we are currently communicating with on the UM980 (the ESP32 is connected to COM2)
+  myGNSS.setNMEAMessage("GPGGA", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGSA", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGST", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPRMC", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGSV", 1); //Message type, 1 report per second.
+
+  //Configure a specific port
+  float outputRate = 0.2; //0.2 = 5 reports per second.
+  char comName[] = "COM1"; //COM1, COM2, and COM3 are valid
+  myGNSS.setNMEAPortMessage("GPGGA", comName, outputRate); //Message type, COM port, output rate.
+  myGNSS.setNMEAPortMessage("GPGSA", comName, outputRate);
+  myGNSS.setNMEAPortMessage("GPGST", comName, outputRate);
+  myGNSS.setNMEAPortMessage("GPRMC", comName, outputRate);
+  myGNSS.setNMEAPortMessage("GPGSV", comName, 1); //Limit GSV to 1Hz
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  Serial.println("Wait for UM980 to get fix and output NMEA...");
+}
+
+void loop()
+{
+  //Read in NMEA from the UM980
+  while (SerialGNSS.available())
+    Serial.write(SerialGNSS.read());
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Enable an RTCM message on various ports, at various rates.
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to put the UM980 into a Base mode configuration using specified coordinates.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+#include <SparkFun_Extensible_Message_Parser.h> //http://librarymanager/All#SparkFun_Extensible_Message_Parser
+
+//----------------------------------------
+// Constants
+//----------------------------------------
+
+#define pin_UART_TX     4
+#define pin_UART_RX     13
+
+// Build the table listing all of the parsers
+const SEMP_PARSER_DESCRIPTION * parserTable[] =
+{
+    &sempRtcmParserDescription
+};
+const int parserCount = sizeof(parserTable) / sizeof(parserTable[0]);
+
+//----------------------------------------
+// Locals
+//----------------------------------------
+
+uint8_t * buffer;
+size_t bufferLength;
+UM980 myGNSS;
+SEMP_PARSE_STATE *parse;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 5");
+
+  // Initialize the parser
+  bufferLength = sempGetBufferLength(parserTable, parserCount, 0);
+  buffer = (uint8_t *)malloc(bufferLength);
+  parse = sempBeginParser("RTCM_Test", parserTable, parserCount,
+                          buffer ,bufferLength, processMessage, output);
+  if (!parse)
+    reportFatalError("Failed to initialize the parser");
+  sempDebugOutputEnable(parse, output);
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART_RX, pin_UART_TX);
+
+  myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates.");
+    while (1);
+  }
+  Serial.println("UM980 detected!");
+
+  myGNSS.disableOutput(); // Disables all messages on this port
+
+  //Configure the port on the UM980 we are currently commuicating with
+  myGNSS.setRTCMMessage("RTCM1005", 1); //Message type, 1 report per second.
+
+  //Configure a given port on the UM980 with a given message type
+  myGNSS.setRTCMPortMessage("RTCM1074", "COM3", 1); //Message type, COM name, 1 report per second.
+
+  myGNSS.setRTCMMessage("RTCM1124", 0); //Disable given message
+  myGNSS.setRTCMPortMessage("RTCM1093", "COM1", 0); //Disable given message on a given port
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  Serial.println("RTCM messages are dumped in HEX if the CRC is correct");
+}
+
+void loop()
+{
+  while (SerialGNSS.available())
+    // Update the parser state based on the incoming byte
+    sempParseNextByte(parse, SerialGNSS.read());
+}
+
+// Call back from within parser, for end of message
+// Process a complete message incoming from parser
+void processMessage(SEMP_PARSE_STATE *parse, uint16_t type)
+{
+  static bool displayOnce = true;
+
+  // Display the raw message
+  Serial.println();
+  Serial.printf("Valid RTCM message: 0x%04x (%d) bytes\r\n", parse->length, parse->length);
+  ex5DumpBuffer(parse->buffer, parse->length);
+
+  // Display the parser state
+  if (displayOnce)
+  {
+    displayOnce = false;
+    Serial.println();
+    sempPrintParserConfiguration(parse);
+  }
+}
+
+// Display the contents of a buffer
+void ex5DumpBuffer(const uint8_t *buffer, uint16_t length)
+{
+  int bytes;
+  const uint8_t *end;
+  int index;
+  uint16_t offset;
+
+  end = &buffer[length];
+  offset = 0;
+  while (buffer < end)
+  {
+    // Determine the number of bytes to display on the line
+    bytes = end - buffer;
+    if (bytes > (16 - (offset & 0xf)))
+      bytes = 16 - (offset & 0xf);
+
+    // Display the offset
+    Serial.printf("0x%08lx: ", offset);
+
+    // Skip leading bytes
+    for (index = 0; index < (offset & 0xf); index++)
+      Serial.printf("   ");
+
+    // Display the data bytes
+    for (index = 0; index < bytes; index++)
+      Serial.printf("%02x ", buffer[index]);
+
+    // Separate the data bytes from the ASCII
+    for (; index < (16 - (offset & 0xf)); index++)
+      Serial.printf("   ");
+    Serial.printf(" ");
+
+    // Skip leading bytes
+    for (index = 0; index < (offset & 0xf); index++)
+      Serial.printf(" ");
+
+    // Display the ASCII values
+    for (index = 0; index < bytes; index++)
+      Serial.printf("%c", ((buffer[index] < ' ') || (buffer[index] >= 0x7f)) ? '.' : buffer[index]);
+    Serial.printf("\r\n");
+
+    // Set the next line of data
+    buffer += bytes;
+    offset += bytes;
+  }
+}
+
+// Print the error message every 15 seconds
+void reportFatalError(const char *errorMsg)
+{
+  while (1)
+  {
+    Serial.print("HALTED: ");
+    Serial.print(errorMsg);
+    Serial.println();
+    sleep(15);
+  }
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Setting UM980 as Base Station using averaged coordinates (60 seconds)
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to put the UM980 into a Base mode configuration using the average of positional
+  fixes obtained over a 60 second period. We also turn on RTCM messages.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+#include <SparkFun_Extensible_Message_Parser.h>    //http://librarymanager/All#SparkFun_Extensible_Message_Parser
+
+#define NMEA_PARSER_INDEX           0
+#define RTCM_PARSER_INDEX           1
+
+// Build the table listing all of the parsers
+const SEMP_PARSER_DESCRIPTION * parserTable[] =
+{
+    &sempNmeaParserDescription,
+    &sempRtcmParserDescription,
+};
+const int parserCount = sizeof(parserTable) / sizeof(parserTable[0]);
+
+SEMP_PARSE_STATE *parse;               // State of the parsers
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+uint8_t * buffer;
+
+void setup()
+{
+  size_t bufferLength;
+
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 6");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  myGNSS.disableOutput(); //Turn off all messages on this port during configuration
+
+  //Set the output rate of NMEA messages. Users can set both the message type and update rate.
+  //Configure the port we are currently communicating with on the UM980 (the ESP32 is connected to COM2)
+  //1, 0.5, 0.2, 0.1, 0.05 corresponds to 1Hz, 2Hz, 5Hz, 10Hz, 20Hz respectively.
+  //1, 2, 5 corresponds to 1Hz, 0.5Hz, 0.2Hz respectively.
+  myGNSS.setNMEAMessage("GPGGA", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGSA", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGST", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPRMC", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGSV", 1); //Message type, 1 report per second.
+
+  //When the coordinates of base station are unknown, users can set the receiver to
+  //automatically positioning for a period of time and get the average value as the
+  //coordinates of the base station. This is similar to the u-blox 'Survey In' method.
+  myGNSS.setModeBaseAverage(); //Average for 60 seconds (default)
+  //myGNSS.setModeBaseAverage(120); //Average for 120 seconds.
+
+  //Set the output rate of RTCM correction messages.
+  //Unicore supports a *large* number of RTCM messages. We recommend the following for most applications:
+  //RTCM1006, 1074, 1084, 1094, 1124, 1033
+  myGNSS.setRTCMMessage("RTCM1006", 10);
+  myGNSS.setRTCMMessage("RTCM1074", 1);
+  myGNSS.setRTCMMessage("RTCM1084", 1);
+  myGNSS.setRTCMMessage("RTCM1094", 1);
+  myGNSS.setRTCMMessage("RTCM1124", 1);
+  myGNSS.setRTCMMessage("RTCM1033", 10);
+
+  //myGNSS.setRTCMMessage("RTCM1033", 0); //Example of how to disable a specific message
+
+  //myGNSS.setRTCMPortMessage("RTCM1074", "COM1", 1); //Example of how to enable a message on a specific port
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  // Initialize the parser
+  bufferLength = sempGetBufferLength(parserTable, parserCount, 0);
+  buffer = (uint8_t *)malloc(bufferLength);
+  parse = sempBeginParser("Example 6 Parser", parserTable, parserCount,
+                          buffer, bufferLength, processMessage, output);
+  if (!parse)
+    while (1)
+    {
+      Serial.println("HALTED: Failed to initialize the parser!");
+      sleep(15);
+    }
+
+  Serial.println("Output will be a mix of NMEA and binary RTCM");
+}
+
+void loop()
+{
+  // Read the raw data one byte at a time and update the parser state
+  // based on the incoming byte
+  while (SerialGNSS.available())
+  {
+    // Read the byte from the UM980
+    uint8_t incoming = SerialGNSS.read();
+
+    // Parse this byte
+    sempParseNextByte(parse, incoming);
+  }
+}
+
+// Call back from within parser, for end of message
+// Process a complete message incoming from parser
+void processMessage(SEMP_PARSE_STATE *parse, uint16_t type)
+{
+  // Display the raw message
+  // The type value is the index into the raw data array
+  Serial.println();
+  Serial.printf("Valid %s message: 0x%04x (%d) bytes\r\n",
+                parse->parsers[type]->parserName, parse->length, parse->length);
+  dumpBuffer(parse->buffer, parse->length);
+}
+
+// Display the contents of a buffer
+void dumpBuffer(const uint8_t *buffer, uint16_t length)
+{
+  int bytes;
+  const uint8_t *end;
+  int index;
+  char line[128];
+  uint16_t offset;
+
+  end = &buffer[length];
+  offset = 0;
+  while (buffer < end)
+  {
+    // Determine the number of bytes to display on the line
+    bytes = end - buffer;
+    if (bytes > (16 - (offset & 0xf)))
+      bytes = 16 - (offset & 0xf);
+
+    // Display the offset
+    sprintf(line, "0x%08lx: ", offset);
+
+    // Skip leading bytes
+    for (index = 0; index < (offset & 0xf); index++)
+      sprintf(&line[strlen(line)], "   ");
+
+    // Display the data bytes
+    for (index = 0; index < bytes; index++)
+      sprintf(&line[strlen(line)], "%02x ", buffer[index]);
+
+    // Separate the data bytes from the ASCII
+    for (; index < (16 - (offset & 0xf)); index++)
+      sprintf(&line[strlen(line)], "   ");
+    sprintf(&line[strlen(line)], " ");
+
+    // Skip leading bytes
+    for (index = 0; index < (offset & 0xf); index++)
+      sprintf(&line[strlen(line)], " ");
+
+    // Display the ASCII values
+    for (index = 0; index < bytes; index++)
+      sprintf(&line[strlen(line)], "%c", ((buffer[index] < ' ') || (buffer[index] >= 0x7f)) ? '.' : buffer[index]);
+    Serial.println(line);
+
+    // Set the next line of data
+    buffer += bytes;
+    offset += bytes;
+  }
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Setting UM980 as Base Station using provided Geodetic or ECEF coordinates
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to put the UM980 into a Base mode configuration using specified coordinates.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+#include <SparkFun_Extensible_Message_Parser.h>    //http://librarymanager/All#SparkFun_Extensible_Message_Parser
+
+#define NMEA_PARSER_INDEX           0
+#define RTCM_PARSER_INDEX           1
+
+// Build the table listing all of the parsers
+const SEMP_PARSER_DESCRIPTION * parserTable[] =
+{
+    &sempNmeaParserDescription,
+    &sempRtcmParserDescription,
+};
+const int parserCount = sizeof(parserTable) / sizeof(parserTable[0]);
+
+SEMP_PARSE_STATE *parse;               // State of the parsers
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+uint8_t * buffer;
+
+void setup()
+{
+  size_t bufferLength;
+
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 7");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  myGNSS.disableOutput(); //Turn off all messages on this port during configuration
+
+  //Set the output rate of NMEA messages. Users can set both the message type and update rate.
+  //Configure the port we are currently communicating with on the UM980 (the ESP32 is connected to COM2)
+  //1, 0.5, 0.2, 0.1, 0.05 corresponds to 1Hz, 2Hz, 5Hz, 10Hz, 20Hz respectively.
+  //1, 2, 5 corresponds to 1Hz, 0.5Hz, 0.2Hz respectively.
+  myGNSS.setNMEAMessage("GPGGA", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGSA", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGST", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPRMC", 1); //Message type, 1 report per second.
+  myGNSS.setNMEAMessage("GPGSV", 1); //Message type, 1 report per second.
+
+  //When the coordinates of the base station are known, users can set the position
+  //using Geodetic or ECEF coordinates.
+  myGNSS.setModeBaseGeodetic(40.09029479, -105.18505761, 1560.089); //SparkFun HQ
+  //myGNSS.setModeBaseECEF(-1280206.568, -4716804.403, 4086665.484); //SparkFun HQ
+
+  //Set the output rate of RTCM correction messages.
+  //Unicore supports a *large* number of RTCM messages. We recommend the following for most applications:
+  //RTCM1006, 1074, 1084, 1094, 1124, 1033
+  myGNSS.setRTCMMessage("RTCM1006", 10);
+  myGNSS.setRTCMMessage("RTCM1074", 1);
+  myGNSS.setRTCMMessage("RTCM1084", 1);
+  myGNSS.setRTCMMessage("RTCM1094", 1);
+  myGNSS.setRTCMMessage("RTCM1124", 1);
+  myGNSS.setRTCMMessage("RTCM1033", 10);
+
+  //myGNSS.setRTCMMessage("RTCM1033", 0); //Example of how to disable a specific message
+
+  //myGNSS.setRTCMPortMessage("RTCM1074", "COM1", 1); //Example of how to enable a message on a specific port
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  // Initialize the parser
+  bufferLength = sempGetBufferLength(parserTable, parserCount, 0);
+  parse = sempBeginParser("Example 7 Parser", parserTable, parserCount,
+                          buffer, bufferLength, processMessage, output);
+  if (!parse)
+    while (1)
+    {
+      Serial.println("HALTED: Failed to initialize the parser!");
+      sleep(15);
+    }
+
+  Serial.println("Output will be a mix of NMEA and binary RTCM");
+}
+
+void loop()
+{
+  // Read the raw data one byte at a time and update the parser state
+  // based on the incoming byte
+  while (SerialGNSS.available())
+  {
+    // Read the byte from the UM980
+    uint8_t incoming = SerialGNSS.read();
+
+    // Parse this byte
+    sempParseNextByte(parse, incoming);
+  }
+}
+
+// Call back from within parser, for end of message
+// Process a complete message incoming from parser
+void processMessage(SEMP_PARSE_STATE *parse, uint16_t type)
+{
+  // Display the raw message
+  // The type value is the index into the raw data array
+  Serial.println();
+  Serial.printf("Valid %s message: 0x%04x (%d) bytes\r\n",
+                parse->parsers[type]->parserName, parse->length, parse->length);
+  dumpBuffer(parse->buffer, parse->length);
+}
+
+// Display the contents of a buffer
+void dumpBuffer(const uint8_t *buffer, uint16_t length)
+{
+  int bytes;
+  const uint8_t *end;
+  int index;
+  char line[128];
+  uint16_t offset;
+
+  end = &buffer[length];
+  offset = 0;
+  while (buffer < end)
+  {
+    // Determine the number of bytes to display on the line
+    bytes = end - buffer;
+    if (bytes > (16 - (offset & 0xf)))
+      bytes = 16 - (offset & 0xf);
+
+    // Display the offset
+    sprintf(line, "0x%08lx: ", offset);
+
+    // Skip leading bytes
+    for (index = 0; index < (offset & 0xf); index++)
+      sprintf(&line[strlen(line)], "   ");
+
+    // Display the data bytes
+    for (index = 0; index < bytes; index++)
+      sprintf(&line[strlen(line)], "%02x ", buffer[index]);
+
+    // Separate the data bytes from the ASCII
+    for (; index < (16 - (offset & 0xf)); index++)
+      sprintf(&line[strlen(line)], "   ");
+    sprintf(&line[strlen(line)], " ");
+
+    // Skip leading bytes
+    for (index = 0; index < (offset & 0xf); index++)
+      sprintf(&line[strlen(line)], " ");
+
+    // Display the ASCII values
+    for (index = 0; index < bytes; index++)
+      sprintf(&line[strlen(line)], "%c", ((buffer[index] < ' ') || (buffer[index] >= 0x7f)) ? '.' : buffer[index]);
+    Serial.println(line);
+
+    // Set the next line of data
+    buffer += bytes;
+    offset += bytes;
+  }
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Enable or disable various constellations to be included in position calculation (GPS, GLO, BDS, GAL, QZSS)
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how to put the UM980 into a Base mode configuration using specified coordinates.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 8");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates.");
+    while (1);
+  }
+  Serial.println("UM980 detected!");
+
+  //We can enable/disable constellations and check if the command was successful
+  if (myGNSS.enableConstellation("GPS") == false)
+    Serial.println("GPS Enable Failed");
+  else
+    Serial.println("GPS Enable Successful");
+
+  //We can batch commands together and check the overall success
+  bool response = true;
+  if (!myGNSS.enableConstellation("BDS"))
+  {
+    response = false;
+    Serial.println("Failed to enable BDS constellation");
+  }
+  if (!myGNSS.enableConstellation("GAL"))
+  {
+    response = false;
+    Serial.println("Failed to enable GAL constellation");
+  }
+  if (!myGNSS.disableConstellation("GLO"))
+  {
+    response = false;
+    Serial.println("Failed to disable GLO constellation");
+  }
+  if (!myGNSS.enableConstellation("QZSS"))
+  {
+    response = false;
+    Serial.println("Failed to enable QZSS constellation");
+  }
+
+  //Save the current configuration into non-volatile memory (NVM)
+  if (!myGNSS.saveConfiguration())
+  {
+    response = false;
+    Serial.println("Failed to save the configuration");
+  }
+
+  if (response == true)
+    Serial.println("Configuration complete!");
+  else
+    Serial.println("Configuration failed!");
+}
+
+void loop()
+{
+  //Read in NMEA from the UM980
+  //  while (SerialGNSS.available())
+  //    Serial.write(SerialGNSS.read());
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
+
+/*
+  Set the UM980 Elevation Angle and minimum CN0 value
+  By: Nathan Seidle
+  SparkFun Electronics
+  Date: October 2nd, 2023
+  License: MIT. Please see LICENSE.md for more information.
+
+  This example shows how set the Elevation Angle and minimum CN0 value required from a
+  satellite to be included in the position calculation.
+  These examples are targeted for an ESP32 platform but any platform that has multiple
+  serial UARTs should be compatible.
+
+  Feel like supporting open source hardware?
+  Buy a board from SparkFun!
+  SparkFun Triband GNSS RTK Breakout - UM980 (GPS-23286) https://www.sparkfun.com/products/23286
+
+  Hardware Connections:
+  Connect RX2 of the UM980 to pin 4 on the ESP32
+  Connect TX2 of the UM980 to pin 13 on the ESP32
+  To make this easier, a 4-pin locking JST cable can be purchased here: https://www.sparkfun.com/products/17240
+  Note: Almost any ESP32 pins can be used for serial.
+  Connect a dual or triband GNSS antenna: https://www.sparkfun.com/products/21801
+*/
+
+int pin_UART1_TX = 4;
+int pin_UART1_RX = 13;
+
+#include <SparkFun_Unicore_GNSS_Arduino_Library.h> //http://librarymanager/All#SparkFun_Unicore_GNSS
+
+UM980 myGNSS;
+
+HardwareSerial SerialGNSS(1); //Use UART1 on the ESP32
+
+void setup()
+{
+  Serial.begin(115200);
+  delay(250);
+  Serial.println();
+  Serial.println("SparkFun UM980 Example 9");
+
+  //We must start the serial port before using it in the library
+  SerialGNSS.begin(115200, SERIAL_8N1, pin_UART1_RX, pin_UART1_TX);
+
+  //myGNSS.enableDebugging(); // Print all debug to Serial
+
+  if (myGNSS.begin(SerialGNSS, "SFE_Unicore_GNSS_Library", output) == false) //Give the serial port over to the library
+  {
+    Serial.println("UM980 failed to respond. Check ports and baud rates. Freezing...");
+    while (true);
+  }
+  Serial.println("UM980 detected!");
+
+  myGNSS.setElevationAngle(20); //Set the elevation mask angle to 20 degrees. The default is 5 degrees.
+  myGNSS.setMinCNO(10); //Set the minimum CN0 value to 10 dBHz
+
+  myGNSS.saveConfiguration(); //Save the current configuration into non-volatile memory (NVM)
+
+  Serial.println("Configuration complete");
+}
+
+void loop()
+{
+  //Read in NMEA from the UM980
+  while (SerialGNSS.available())
+    Serial.write(SerialGNSS.read());
+}
+
+//----------------------------------------
+// Output a buffer of data
+//
+// Inputs:
+//   buffer: Address of a buffer of data to output
+//   length: Number of bytes of data to output
+//----------------------------------------
+void output(uint8_t * buffer, size_t length)
+{
+    size_t bytesWritten;
+
+    if (Serial)
+    {
+        while (length)
+        {
+            // Wait until space is available in the FIFO
+            while (Serial.availableForWrite() == 0);
+
+            // Output the character
+            bytesWritten = Serial.write(buffer, length);
+            buffer += bytesWritten;
+            length -= bytesWritten;
+        }
+    }
+}
